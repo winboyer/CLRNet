@@ -15,7 +15,7 @@ from clrnet.ops import nms
 from clrnet.models.utils.roi_gather import ROIGather, LinearModule
 from clrnet.models.utils.seg_decoder import SegDecoder
 from clrnet.models.utils.dynamic_assign import assign
-from clrnet.models.losses.lineiou_loss import liou_loss
+from clrnet.models.losses.lineiou_loss import liou_loss, line_iou
 from ..registry import HEADS
 
 
@@ -324,7 +324,11 @@ class CLRHead(nn.Module):
              cls_loss_weight=2.,
              xyt_loss_weight=0.5,
              iou_loss_weight=2.,
-             seg_loss_weight=1.):
+             seg_loss_weight=1.,
+             local_slope_loss_weight=0.,
+             curve_smooth_loss_weight=0.,
+             curve_iou_weight_factor=1.0,
+             curve_iou_weight_max=3.0):
         if self.cfg.haskey('cls_loss_weight'):
             cls_loss_weight = self.cfg.cls_loss_weight
         if self.cfg.haskey('xyt_loss_weight'):
@@ -333,6 +337,34 @@ class CLRHead(nn.Module):
             iou_loss_weight = self.cfg.iou_loss_weight
         if self.cfg.haskey('seg_loss_weight'):
             seg_loss_weight = self.cfg.seg_loss_weight
+        if self.cfg.haskey('local_slope_loss_weight'):
+            local_slope_loss_weight = self.cfg.local_slope_loss_weight
+        if self.cfg.haskey('curve_smooth_loss_weight'):
+            curve_smooth_loss_weight = self.cfg.curve_smooth_loss_weight
+        if self.cfg.haskey('curve_iou_weight_factor'):
+            curve_iou_weight_factor = self.cfg.curve_iou_weight_factor
+        if self.cfg.haskey('curve_iou_weight_max'):
+            curve_iou_weight_max = self.cfg.curve_iou_weight_max
+
+        ablation_mode = 'all'
+        if self.cfg.haskey('loss_ablation_mode'):
+            ablation_mode = self.cfg.loss_ablation_mode
+
+        # Ablation switch only affects newly introduced curve/slope/weighted-IoU terms.
+        # Base cls/reg/seg/iou losses remain unchanged for fair comparison.
+        if ablation_mode == 'slope_only':
+            curve_smooth_loss_weight = 0.
+            curve_iou_weight_factor = 0.
+        elif ablation_mode == 'curvature_only':
+            local_slope_loss_weight = 0.
+            curve_iou_weight_factor = 0.
+        elif ablation_mode == 'iou_weight_only':
+            local_slope_loss_weight = 0.
+            curve_smooth_loss_weight = 0.
+        elif ablation_mode == 'none':
+            local_slope_loss_weight = 0.
+            curve_smooth_loss_weight = 0.
+            curve_iou_weight_factor = 0.
 
         predictions_lists = output['predictions_lists']
         targets = batch['lane_line'].clone()
@@ -340,6 +372,8 @@ class CLRHead(nn.Module):
         cls_loss = 0
         reg_xytl_loss = 0
         iou_loss = 0
+        local_slope_loss = 0
+        curve_smooth_loss = 0
         cls_acc = []
 
         cls_acc_stage = []
@@ -399,9 +433,24 @@ class CLRHead(nn.Module):
                     reg_yxtl, target_yxtl,
                     reduction='none').mean()
 
-                iou_loss = iou_loss + liou_loss(
-                    reg_pred, reg_targets,
-                    self.img_w, length=15)
+                if curve_iou_weight_factor > 0:
+                    lane_weights = self._build_curve_iou_weights(
+                        reg_targets,
+                        self.img_w,
+                        factor=curve_iou_weight_factor,
+                        max_weight=curve_iou_weight_max)
+                    weighted_iou = 1 - line_iou(
+                        reg_pred, reg_targets, self.img_w, length=15)
+                    iou_loss = iou_loss + (weighted_iou * lane_weights).mean()
+                else:
+                    iou_loss = iou_loss + liou_loss(
+                        reg_pred, reg_targets,
+                        self.img_w, length=15)
+
+                local_slope_loss = local_slope_loss + self._local_slope_loss(
+                    reg_pred, reg_targets, self.img_w)
+                curve_smooth_loss = curve_smooth_loss + self._curve_smoothness_loss(
+                    reg_pred, reg_targets, self.img_w)
 
                 # calculate acc
                 cls_accuracy = accuracy(cls_pred, cls_target)
@@ -416,9 +465,13 @@ class CLRHead(nn.Module):
         cls_loss /= (len(targets) * self.refine_layers)
         reg_xytl_loss /= (len(targets) * self.refine_layers)
         iou_loss /= (len(targets) * self.refine_layers)
+        local_slope_loss /= (len(targets) * self.refine_layers)
+        curve_smooth_loss /= (len(targets) * self.refine_layers)
 
         loss = cls_loss * cls_loss_weight + reg_xytl_loss * xyt_loss_weight \
-            + seg_loss * seg_loss_weight + iou_loss * iou_loss_weight
+            + seg_loss * seg_loss_weight + iou_loss * iou_loss_weight \
+            + local_slope_loss * local_slope_loss_weight \
+            + curve_smooth_loss * curve_smooth_loss_weight
 
         return_value = {
             'loss': loss,
@@ -427,7 +480,9 @@ class CLRHead(nn.Module):
                 'cls_loss': cls_loss * cls_loss_weight,
                 'reg_xytl_loss': reg_xytl_loss * xyt_loss_weight,
                 'seg_loss': seg_loss * seg_loss_weight,
-                'iou_loss': iou_loss * iou_loss_weight
+                'iou_loss': iou_loss * iou_loss_weight,
+                'local_slope_loss': local_slope_loss * local_slope_loss_weight,
+                'curve_smooth_loss': curve_smooth_loss * curve_smooth_loss_weight
             }
         }
 
@@ -435,6 +490,51 @@ class CLRHead(nn.Module):
             return_value['loss_stats']['stage_{}_acc'.format(i)] = cls_acc[i]
 
         return return_value
+
+    def _valid_point_mask(self, lane_xs, img_w):
+        return (lane_xs >= 0) & (lane_xs < img_w)
+
+    def _local_slope_loss(self, pred_xs, target_xs, img_w):
+        if pred_xs.numel() == 0:
+            return pred_xs.new_tensor(0.)
+        valid = self._valid_point_mask(target_xs, img_w)
+        seg_valid = valid[:, 1:] & valid[:, :-1]
+        if not seg_valid.any():
+            return pred_xs.new_tensor(0.)
+        pred_slope = pred_xs[:, 1:] - pred_xs[:, :-1]
+        target_slope = target_xs[:, 1:] - target_xs[:, :-1]
+        slope_loss = F.smooth_l1_loss(pred_slope, target_slope, reduction='none')
+        return slope_loss[seg_valid].mean()
+
+    def _curve_smoothness_loss(self, pred_xs, target_xs, img_w):
+        if pred_xs.numel() == 0:
+            return pred_xs.new_tensor(0.)
+        valid = self._valid_point_mask(target_xs, img_w)
+        curve_valid = valid[:, 2:] & valid[:, 1:-1] & valid[:, :-2]
+        if not curve_valid.any():
+            return pred_xs.new_tensor(0.)
+        pred_curve = pred_xs[:, 2:] - 2 * pred_xs[:, 1:-1] + pred_xs[:, :-2]
+        target_curve = target_xs[:, 2:] - 2 * target_xs[:, 1:-1] + target_xs[:, :-2]
+        curve_loss = F.smooth_l1_loss(pred_curve, target_curve, reduction='none')
+        return curve_loss[curve_valid].mean()
+
+    def _build_curve_iou_weights(self,
+                                 target_xs,
+                                 img_w,
+                                 factor=1.0,
+                                 max_weight=3.0):
+        if target_xs.numel() == 0:
+            return target_xs.new_ones((0, ))
+        valid = self._valid_point_mask(target_xs, img_w)
+        curve_valid = valid[:, 2:] & valid[:, 1:-1] & valid[:, :-2]
+        curve = (target_xs[:, 2:] - 2 * target_xs[:, 1:-1] +
+                 target_xs[:, :-2]).abs()
+        curve = curve * curve_valid.float()
+        denom = curve_valid.float().sum(dim=1).clamp(min=1.)
+        curve_mean = curve.sum(dim=1) / denom
+        curve_norm = curve_mean / (curve_mean.mean().clamp(min=1e-6))
+        weights = 1.0 + factor * curve_norm
+        return weights.clamp(max=max_weight)
 
 
     def get_lanes(self, output, as_lanes=True):
