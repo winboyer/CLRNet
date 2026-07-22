@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1350" font-family="Consolas, Monaco, 'Courier New', monospace" font-size="11">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#333"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#e74c3c"/>
+    </marker>
+    <linearGradient id="grad-input" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3498db"/>
+      <stop offset="100%" stop-color="#2980b9"/>
+    </linearGradient>
+    <linearGradient id="grad-backbone" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e74c3c"/>
+      <stop offset="100%" stop-color="#c0392b"/>
+    </linearGradient>
+    <linearGradient id="grad-fpn" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#27ae60"/>
+      <stop offset="100%" stop-color="#1e8449"/>
+    </linearGradient>
+    <linearGradient id="grad-head" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8e44ad"/>
+      <stop offset="100%" stop-color="#6c3483"/>
+    </linearGradient>
+    <linearGradient id="grad-loss" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e91e63"/>
+      <stop offset="100%" stop-color="#c2185b"/>
+    </linearGradient>
+    <linearGradient id="grad-orange" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e67e22"/>
+      <stop offset="100%" stop-color="#d35400"/>
+    </linearGradient>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="2" dy="2" stdDeviation="3" flood-opacity="0.15"/>
+    </filter>
+  </defs>
+
+  <rect width="1400" height="1350" fill="#f8f9fa" rx="8"/>
+
+  <text x="700" y="32" text-anchor="middle" font-size="20" font-weight="bold" fill="#2c3e50">CLRNet 车道线检测架构 — 基于 MViTv2-Tiny Backbone 微调</text>
+  <text x="700" y="54" text-anchor="middle" font-size="12" fill="#7f8c8d">🔴 红色(Backbone) / 🟠 橙色(Project) / 🟣 紫色(Head Loss) 标注 = 与原版 ResNet-CLRNet 的差异之处</text>
+
+  <!-- STAGE 0: INPUT -->
+  <rect x="50" y="75" width="1300" height="65" rx="6" fill="url(#grad-input)" filter="url(#shadow)" opacity="0.9"/>
+  <text x="700" y="98" text-anchor="middle" font-size="14" font-weight="bold" fill="white">📥 输入图片 (Input Image)</text>
+  <text x="700" y="120" text-anchor="middle" font-size="12" fill="#ecf0f1">B × 3 × 320 × 800  (原始 TuSimple: 720×1280 → Resize 到 320×800)</text>
+
+  <line x1="700" y1="140" x2="700" y2="170" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 1: BACKBONE (MViTv2) -->
+  <rect x="50" y="175" width="1300" height="340" rx="6" fill="white" stroke="#e74c3c" stroke-width="2.5" stroke-dasharray="8,4" filter="url(#shadow)"/>
+
+  <rect x="50" y="175" width="150" height="24" rx="4" fill="#e74c3c"/>
+  <text x="125" y="191" text-anchor="middle" font-size="11" font-weight="bold" fill="white">⚠ 差异 #1: Backbone</text>
+
+  <text x="215" y="192" font-size="13" font-weight="bold" fill="#e74c3c">TimmBackbone (mvitv2_tiny) — Transformer 层次化编码器</text>
+  <text x="700" y="212" text-anchor="middle" font-size="11" fill="#7f8c8d">原版 CLRNet 使用 ResNetWrapper (CNN: Conv3×3 + BN + ReLU)，此处替换为 MViTv2-Tiny (ViT: MultiScale Self-Attention)</text>
+
+  <!-- Patch Embed -->
+  <rect x="80" y="225" width="1240" height="40" rx="4" fill="#e74c3c" opacity="0.12"/>
+  <text x="95" y="243" font-size="11" font-weight="bold" fill="#c0392b">PatchEmbed: Conv2d(3→96, k=7, s=4, p=3)  —  🔥 内部 Resize: 320×800 → 224×224 (方形输入，MViTv2 相对位置偏置要求)</text>
+  <text x="95" y="259" font-size="9" fill="#e74c3c">原版 ResNet: 320×800 直接输入，无内部 Resize；MViTv2 必须方形输入</text>
+
+  <!-- Stage 0 -->
+  <rect x="80" y="278" width="270" height="55" rx="4" fill="#fadbd8" stroke="#e74c3c" stroke-width="1"/>
+  <text x="215" y="295" text-anchor="middle" font-size="10" font-weight="bold" fill="#c0392b">Stage 0</text>
+  <text x="215" y="310" text-anchor="middle" font-size="9" fill="#555">MultiScaleVitStage</text>
+  <text x="215" y="325" text-anchor="middle" font-size="9" fill="#e74c3c">1× MultiScaleBlock (dim=96)</text>
+
+  <!-- Stage 1 -->
+  <rect x="360" y="278" width="270" height="55" rx="4" fill="#e74c3c" opacity="0.15" stroke="#e74c3c" stroke-width="1.5"/>
+  <text x="495" y="295" text-anchor="middle" font-size="10" font-weight="bold" fill="#c0392b">Stage 1  ← out_indices[0]</text>
+  <text x="495" y="310" text-anchor="middle" font-size="9" fill="#555">MultiScaleVitStage</text>
+  <text x="495" y="325" text-anchor="middle" font-size="9" fill="#e74c3c">2× MultiScaleBlock (dim=192)</text>
+
+  <!-- Stage 2 -->
+  <rect x="640" y="278" width="270" height="55" rx="4" fill="#e74c3c" opacity="0.15" stroke="#e74c3c" stroke-width="1.5"/>
+  <text x="775" y="295" text-anchor="middle" font-size="10" font-weight="bold" fill="#c0392b">Stage 2  ← out_indices[1]</text>
+  <text x="775" y="310" text-anchor="middle" font-size="9" fill="#555">MultiScaleVitStage</text>
+  <text x="775" y="325" text-anchor="middle" font-size="9" fill="#e74c3c">5× MultiScaleBlock (dim=384)</text>
+
+  <!-- Stage 3 -->
+  <rect x="920" y="278" width="270" height="55" rx="4" fill="#e74c3c" opacity="0.2" stroke="#e74c3c" stroke-width="2"/>
+  <text x="1055" y="295" text-anchor="middle" font-size="10" font-weight="bold" fill="#c0392b">Stage 3  ← out_indices[2]</text>
+  <text x="1055" y="310" text-anchor="middle" font-size="9" fill="#555">MultiScaleVitStage</text>
+  <text x="1055" y="325" text-anchor="middle" font-size="9" fill="#e74c3c">2× MultiScaleBlock (dim=768)</text>
+
+  <!-- Skip indicator -->
+  <text x="164" y="252" font-size="9" fill="#e74c3c" font-style="italic">✗ 跳过 (不输出)</text>
+
+  <!-- Feature reshape note -->
+  <text x="700" y="353" text-anchor="middle" font-size="10" fill="#c0392b" font-style="italic">每个 Stage 输出: [B, N, C] → Reshape → [B, C, H, W] (序列→2D特征图)</text>
+
+  <!-- MultiScaleAttention detail -->
+  <rect x="80" y="370" width="1240" height="70" rx="4" fill="#fff5f5" stroke="#e74c3c" stroke-width="0.8"/>
+  <text x="95" y="388" font-size="10" font-weight="bold" fill="#c0392b">MultiScaleBlock 核心（与原版 ResNet 的 BasicBlock 完全不同）：</text>
+  <text x="95" y="405" font-size="9" fill="#555">MultiScaleAttention: pooled Q/K/V (Conv3×3 group=dim) → QKV Linear → Attention → Proj</text>
+  <text x="95" y="420" font-size="9" fill="#555">MLP: LayerNorm → Linear(dim→4×dim) → GELU → Dropout → Linear(4×dim→dim) → DropPath</text>
+  <text x="95" y="435" font-size="9" fill="#e74c3c">🔥 原版 ResNet: BasicBlock = Conv3×3→BN→ReLU→Conv3×3→BN → Residual Add，纯卷积操作；MViTv2 使用 Self-Attention + Pooling 序列建模</text>
+
+  <!-- Arrows between stages -->
+  <line x1="350" y1="305" x2="360" y2="305" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+  <line x1="630" y1="305" x2="640" y2="305" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+  <line x1="910" y1="305" x2="920" y2="305" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+
+  <!-- Feature dimensions labels -->
+  <text x="495" y="343" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="bold">out: [B, 192, H, W]</text>
+  <text x="775" y="343" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="bold">out: [B, 384, H, W]</text>
+  <text x="1055" y="343" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="bold">out: [B, 768, H, W]</text>
+
+  <!-- STAGE 1.5: CHANNEL PROJECTION -->
+  <line x1="495" y1="333" x2="495" y2="443" stroke="#e67e22" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="775" y1="333" x2="775" y2="443" stroke="#e67e22" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="1055" y1="333" x2="1055" y2="443" stroke="#e67e22" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="130" y="443" width="1140" height="60" rx="6" fill="white" stroke="#e67e22" stroke-width="2.5" stroke-dasharray="8,4" filter="url(#shadow)"/>
+
+  <rect x="130" y="443" width="150" height="24" rx="4" fill="#e67e22"/>
+  <text x="205" y="460" text-anchor="middle" font-size="11" font-weight="bold" fill="white">⚠ 差异 #2: 通道投影</text>
+
+  <text x="295" y="460" font-size="13" font-weight="bold" fill="#e67e22">Channel Projection Layers — MViTv2 特有，原版 ResNet 无需此组件</text>
+  <text x="700" y="480" text-anchor="middle" font-size="10" fill="#7f8c8d">原版 ResNet 原生输出通道: [128, 256, 512] = FPN 直接兼容；MViTv2 输出: [192, 384, 768] → 需投影到 [128, 256, 512]</text>
+
+  <rect x="160" y="467" width="300" height="26" rx="3" fill="#fdebd0" stroke="#e67e22" stroke-width="1"/>
+  <text x="310" y="484" text-anchor="middle" font-size="9" font-weight="bold" fill="#d35400">Conv1×1: 192→128 + BN + ReLU</text>
+
+  <rect x="500" y="467" width="300" height="26" rx="3" fill="#fdebd0" stroke="#e67e22" stroke-width="1"/>
+  <text x="650" y="484" text-anchor="middle" font-size="9" font-weight="bold" fill="#d35400">Conv1×1: 384→256 + BN + ReLU</text>
+
+  <rect x="840" y="467" width="300" height="26" rx="3" fill="#fdebd0" stroke="#e67e22" stroke-width="1"/>
+  <text x="990" y="484" text-anchor="middle" font-size="9" font-weight="bold" fill="#d35400">Conv1×1: 768→512 + BN + ReLU</text>
+
+  <!-- Arrow -->
+  <line x1="495" y1="503" x2="495" y2="545" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="775" y1="503" x2="775" y2="545" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1055" y1="503" x2="1055" y2="545" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 2: FPN NECK -->
+  <rect x="130" y="550" width="1140" height="120" rx="6" fill="white" stroke="#27ae60" stroke-width="2" filter="url(#shadow)"/>
+
+  <text x="700" y="573" text-anchor="middle" font-size="14" font-weight="bold" fill="#27ae60">🔗 FPN Neck (特征金字塔网络) — 与原版完全一致</text>
+  <text x="700" y="592" text-anchor="middle" font-size="10" fill="#7f8c8d">in_channels=[128, 256, 512]  out_channels=64  num_outs=3  attention=False</text>
+
+  <rect x="160" y="602" width="240" height="24" rx="3" fill="#d5f5e3" stroke="#27ae60" stroke-width="1"/>
+  <text x="280" y="618" text-anchor="middle" font-size="9" fill="#1e8449">Lateral: Conv1×1 (128→64) → FPN Conv: 3×3 (64→64)</text>
+
+  <rect x="480" y="602" width="240" height="24" rx="3" fill="#d5f5e3" stroke="#27ae60" stroke-width="1"/>
+  <text x="600" y="618" text-anchor="middle" font-size="9" fill="#1e8449">Lateral: Conv1×1 (256→64) → FPN Conv: 3×3 (64→64)</text>
+
+  <rect x="800" y="602" width="240" height="24" rx="3" fill="#d5f5e3" stroke="#27ae60" stroke-width="1"/>
+  <text x="920" y="618" text-anchor="middle" font-size="9" fill="#1e8449">Lateral: Conv1×1 (512→64) → FPN Conv: 3×3 (64→64)</text>
+
+  <line x1="720" y1="614" x2="650" y2="614" stroke="#27ae60" stroke-width="1.2" marker-end="url(#arrow)" stroke-dasharray="4,2"/>
+  <line x1="960" y1="614" x2="890" y2="614" stroke="#27ae60" stroke-width="1.2" marker-end="url(#arrow)" stroke-dasharray="4,2"/>
+  <text x="685" y="610" text-anchor="middle" font-size="8" fill="#27ae60">x2↑</text>
+  <text x="925" y="610" text-anchor="middle" font-size="8" fill="#27ae60">x2↑</text>
+
+  <text x="700" y="655" text-anchor="middle" font-size="11" fill="#2980b9">✅ 与原版 CLRNet FPN 完全一致 — 无差异</text>
+
+  <line x1="700" y1="670" x2="700" y2="705" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 3: CLRHead -->
+  <rect x="130" y="710" width="1140" height="370" rx="6" fill="white" stroke="#8e44ad" stroke-width="2" filter="url(#shadow)"/>
+
+  <rect x="130" y="710" width="150" height="24" rx="4" fill="#8e44ad"/>
+  <text x="205" y="727" text-anchor="middle" font-size="11" font-weight="bold" fill="white">⚠ 差异 #3: 损失函数</text>
+
+  <text x="295" y="727" font-size="14" font-weight="bold" fill="#8e44ad">🎯 CLRHead (交叉层细化检测头) — 底层结构不变，损失函数增强</text>
+
+  <!-- Head sub-blocks -->
+  <rect x="160" y="745" width="250" height="45" rx="4" fill="#f5eef8" stroke="#8e44ad" stroke-width="1"/>
+  <text x="285" y="763" text-anchor="middle" font-size="10" font-weight="bold" fill="#6c3483">Prior Embeddings</text>
+  <text x="285" y="780" text-anchor="middle" font-size="9" fill="#555">num_priors=192, dim=3  ✅ 一致</text>
+
+  <rect x="420" y="745" width="250" height="45" rx="4" fill="#f5eef8" stroke="#8e44ad" stroke-width="1"/>
+  <text x="545" y="763" text-anchor="middle" font-size="10" font-weight="bold" fill="#6c3483">Seg Decoder (辅助分割)</text>
+  <text x="545" y="780" text-anchor="middle" font-size="9" fill="#555">Dropout2d + Conv(192→7)  ✅ 一致</text>
+
+  <rect x="680" y="745" width="250" height="45" rx="4" fill="#f5eef8" stroke="#8e44ad" stroke-width="1"/>
+  <text x="805" y="763" text-anchor="middle" font-size="10" font-weight="bold" fill="#6c3483">ROIGather (RoI 聚合)</text>
+  <text x="805" y="780" text-anchor="middle" font-size="9" fill="#555">3×Conv(9×1) + FC  ✅ 一致</text>
+
+  <rect x="940" y="745" width="305" height="45" rx="4" fill="#f5eef8" stroke="#8e44ad" stroke-width="1"/>
+  <text x="1092" y="763" text-anchor="middle" font-size="10" font-weight="bold" fill="#6c3483">3× Iterative Refinement</text>
+  <text x="1092" y="780" text-anchor="middle" font-size="9" fill="#555">reg(64→76) + cls(64→2) 逐层细化  ✅ 一致</text>
+
+  <!-- LOSS FUNCTIONS -->
+  <rect x="160" y="805" width="1085" height="75" rx="4" fill="#fce4ec" stroke="#e91e63" stroke-width="1.5"/>
+  <text x="700" y="825" text-anchor="middle" font-size="12" font-weight="bold" fill="#c2185b">📊 损失函数 — MViTv2 版本新增 2 项约束</text>
+
+  <rect x="175" y="838" width="130" height="20" rx="2" fill="#e91e63" opacity="0.12"/>
+  <text x="240" y="853" text-anchor="middle" font-size="9" fill="#c2185b">cls_loss (Focal, w=6)</text>
+  <rect x="315" y="838" width="130" height="20" rx="2" fill="#e91e63" opacity="0.12"/>
+  <text x="380" y="853" text-anchor="middle" font-size="9" fill="#c2185b">iou_loss (LIoU, w=2)</text>
+  <rect x="455" y="838" width="130" height="20" rx="2" fill="#e91e63" opacity="0.12"/>
+  <text x="520" y="853" text-anchor="middle" font-size="9" fill="#c2185b">xyt_loss (回归, w=0.5)</text>
+  <rect x="595" y="838" width="130" height="20" rx="2" fill="#e91e63" opacity="0.12"/>
+  <text x="660" y="853" text-anchor="middle" font-size="9" fill="#c2185b">seg_loss (交叉熵, w=1)</text>
+  <rect x="735" y="835" width="195" height="26" rx="3" fill="#e91e63" opacity="0.25" stroke="#e91e63" stroke-width="1.5"/>
+  <text x="832" y="849" text-anchor="middle" font-size="9" font-weight="bold" fill="#ad1457">🆕 local_slope_loss (w=0.3)</text>
+  <text x="832" y="861" text-anchor="middle" font-size="8" fill="#e91e63">局部斜率一致性约束</text>
+  <rect x="940" y="835" width="195" height="26" rx="3" fill="#e91e63" opacity="0.25" stroke="#e91e63" stroke-width="1.5"/>
+  <text x="1037" y="849" text-anchor="middle" font-size="9" font-weight="bold" fill="#ad1457">🆕 curve_smooth_loss (w=0.3)</text>
+  <text x="1037" y="861" text-anchor="middle" font-size="8" fill="#e91e63">曲率平滑约束</text>
+
+  <text x="700" y="885" text-anchor="middle" font-size="9" fill="#e91e63" font-weight="bold">🔥 原版 ResNet-CLRNet 仅含前 4 项 loss；local_slope_loss 与 curve_smooth_loss 为 MViTv2 微调新增，用于约束曲线几何连续性</text>
+
+  <!-- Output -->
+  <rect x="160" y="895" width="1085" height="55" rx="4" fill="#f3e5f5" stroke="#8e44ad" stroke-width="1"/>
+  <text x="700" y="913" text-anchor="middle" font-size="10" font-weight="bold" fill="#6c3483">输出: 192 个候选车道线 prior → refine_layers=3 次迭代 → 最终 5 条车道线 (max_lanes=5)</text>
+  <text x="700" y="931" text-anchor="middle" font-size="9" fill="#555">reg: 76维 (72 x-offsets + start_y + end_y + confidence) | cls: 车道线/背景 | NMS: conf≥0.40, thres=50</text>
+  <text x="700" y="945" text-anchor="middle" font-size="9" fill="#8e44ad">num_points=72  sample_y=range(710,150,-10)  多项式曲线拟合输出</text>
+
+  <!-- FINAL OUTPUT -->
+  <line x1="700" y1="1080" x2="700" y2="1130" stroke="#333" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="300" y="1130" width="800" height="60" rx="6" fill="url(#grad-input)" filter="url(#shadow)" opacity="0.9"/>
+  <text x="700" y="1155" text-anchor="middle" font-size="14" font-weight="bold" fill="white">📤 输出: 5 条预测车道线 (Polynomial Lane Curves)</text>
+  <text x="700" y="1178" text-anchor="middle" font-size="11" fill="#ecf0f1">(x, y) 坐标序列 + confidence score → NMS 后处理 → TuSimple 评测 (Accuracy / F1 / FP / FN)</text>
+
+  <!-- SUMMARY TABLE -->
+  <rect x="50" y="1210" width="1300" height="130" rx="6" fill="white" stroke="#2c3e50" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="700" y="1235" text-anchor="middle" font-size="13" font-weight="bold" fill="#2c3e50">📋 与原版 ResNet-CLRNet 差异汇总表</text>
+
+  <rect x="70" y="1248" width="180" height="18" rx="2" fill="#2c3e50"/>
+  <text x="160" y="1262" text-anchor="middle" font-size="10" font-weight="bold" fill="white">组件</text>
+  <rect x="260" y="1248" width="500" height="18" rx="2" fill="#2c3e50"/>
+  <text x="510" y="1262" text-anchor="middle" font-size="10" font-weight="bold" fill="white">原版 ResNet-CLRNet</text>
+  <rect x="770" y="1248" width="500" height="18" rx="2" fill="#2c3e50"/>
+  <text x="1020" y="1262" text-anchor="middle" font-size="10" font-weight="bold" fill="white">MViTv2-Tiny CLRNet (本架构)</text>
+
+  <rect x="70" y="1274" width="180" height="18" rx="1" fill="#eee"/>
+  <text x="160" y="1288" text-anchor="middle" font-size="9" fill="#333">Backbone 类型</text>
+  <rect x="260" y="1274" width="500" height="18" rx="1" fill="#d5f5e3"/>
+  <text x="510" y="1288" text-anchor="middle" font-size="9" fill="#1e8449">ResNetWrapper (CNN: BasicBlock Conv3×3 + BN + ReLU)</text>
+  <rect x="770" y="1274" width="500" height="18" rx="1" fill="#fadbd8"/>
+  <text x="1020" y="1288" text-anchor="middle" font-size="9" fill="#c0392b">TimmBackbone (ViT: MultiScaleAttention + MLP + DropPath)</text>
+
+  <rect x="70" y="1296" width="180" height="18" rx="1" fill="#eee"/>
+  <text x="160" y="1310" text-anchor="middle" font-size="9" fill="#333">通道投影 (Project)</text>
+  <rect x="260" y="1296" width="500" height="18" rx="1" fill="#d5f5e3"/>
+  <text x="510" y="1310" text-anchor="middle" font-size="9" fill="#1e8449">无需 (原生输出 128/256/512)</text>
+  <rect x="770" y="1296" width="500" height="18" rx="1" fill="#fdebd0"/>
+  <text x="1020" y="1310" text-anchor="middle" font-size="9" fill="#d35400">🆕 Conv1×1: 192→128, 384→256, 768→512</text>
+
+  <rect x="70" y="1318" width="180" height="18" rx="1" fill="#eee"/>
+  <text x="160" y="1332" text-anchor="middle" font-size="9" fill="#333">输入处理</text>
+  <rect x="260" y="1318" width="500" height="18" rx="1" fill="#d5f5e3"/>
+  <text x="510" y="1332" text-anchor="middle" font-size="9" fill="#1e8449">320×800 直接输入 CNN</text>
+  <rect x="770" y="1318" width="500" height="18" rx="1" fill="#fadbd8"/>
+  <text x="1020" y="1332" text-anchor="middle" font-size="9" fill="#c0392b">320×800 → 内部 Resize → 224×224 (方形约束)</text>
+</svg>
