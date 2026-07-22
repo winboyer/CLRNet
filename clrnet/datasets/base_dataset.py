@@ -37,6 +37,11 @@ class BaseDataset(Dataset):
     def __getitem__(self, idx):
         data_info = self.data_infos[idx]
         img = cv2.imread(data_info['img_path'])
+        # Keep runtime data size aligned with dataset annotation space.
+        if (img.shape[1], img.shape[0]) != (self.cfg.ori_img_w,
+                                            self.cfg.ori_img_h):
+            img = cv2.resize(img, (self.cfg.ori_img_w, self.cfg.ori_img_h),
+                             interpolation=cv2.INTER_LINEAR)
         img = img[self.cfg.cut_height:, :, :]
         sample = data_info.copy()
         sample.update({'img': img})
@@ -45,6 +50,11 @@ class BaseDataset(Dataset):
             label = cv2.imread(sample['mask_path'], cv2.IMREAD_UNCHANGED)
             if len(label.shape) > 2:
                 label = label[:, :, 0]
+            if (label.shape[1], label.shape[0]) != (self.cfg.ori_img_w,
+                                                    self.cfg.ori_img_h):
+                label = cv2.resize(
+                    label, (self.cfg.ori_img_w, self.cfg.ori_img_h),
+                    interpolation=cv2.INTER_NEAREST)
             label = label.squeeze()
             label = label[self.cfg.cut_height:, :]
             sample.update({'mask': label})

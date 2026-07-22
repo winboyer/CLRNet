@@ -24,8 +24,10 @@ class TuSimple(BaseDataset):
     def __init__(self, data_root, split, processes=None, cfg=None):
         super().__init__(data_root, split, processes, cfg)
         self.anno_files = SPLIT_FILES[split]
+        self.h_samples = None
         self.load_annotations()
-        self.h_samples = list(range(160, 720, 10))
+        if self.h_samples is None:
+            self.h_samples = list(range(60, 720, 10))
 
     def load_annotations(self):
         self.logger.info('Loading TuSimple annotations...')
@@ -38,6 +40,8 @@ class TuSimple(BaseDataset):
             for line in lines:
                 data = json.loads(line)
                 y_samples = data['h_samples']
+                if self.h_samples is None:
+                    self.h_samples = y_samples
                 gt_lanes = data['lanes']
                 mask_path = data['raw_file'].replace('clips',
                                                      'seg_label')[:-3] + 'png'
@@ -50,6 +54,8 @@ class TuSimple(BaseDataset):
                     osp.join(self.data_root, data['raw_file']),
                     'img_name':
                     data['raw_file'],
+                    'h_samples':
+                    y_samples,
                     'mask_path':
                     osp.join(self.data_root, mask_path),
                     'lanes':
@@ -91,6 +97,7 @@ class TuSimple(BaseDataset):
             output_file.write('\n'.join(lines))
 
     def evaluate(self, predictions, output_basedir, runtimes=None):
+        os.makedirs(output_basedir, exist_ok=True)
         pred_filename = os.path.join(output_basedir,
                                      'tusimple_predictions.json')
         self.save_tusimple_predictions(predictions, pred_filename, runtimes)
