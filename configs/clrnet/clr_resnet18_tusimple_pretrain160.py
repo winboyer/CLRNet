@@ -23,7 +23,7 @@ cls_loss_weight = 6.
 xyt_loss_weight = 0.5
 seg_loss_weight = 1.0
 
-work_dirs = "work_dirs/clr/r18_tusimple"
+work_dirs = "work_dirs/clr/r18_tusimple_pretrain160"
 
 neck = dict(type='FPN',
             in_channels=[128, 256, 512],
@@ -36,7 +36,7 @@ test_parameters = dict(conf_threshold=0.40, nms_thres=50, nms_topk=max_lanes)
 epochs = 70
 batch_size = 40
 
-optimizer = dict(type='AdamW', lr=1.0e-3)  # 3e-4 for batchsize 8
+optimizer = dict(type='AdamW', lr=1.0e-3)
 total_iter = (3616 // batch_size + 1) * epochs
 scheduler = dict(type='CosineAnnealingLR', T_max=total_iter)
 
@@ -48,7 +48,7 @@ ori_img_w = 1280
 ori_img_h = 720
 img_h = 320
 img_w = 800
-cut_height = 160 
+cut_height = 160
 
 train_process = [
     dict(
@@ -120,7 +120,6 @@ test=dict(
 
 workers = 10
 log_interval = 100
-# seed = 0
 num_classes = 6 + 1
 ignore_label = 255
 bg_weight = 0.4
